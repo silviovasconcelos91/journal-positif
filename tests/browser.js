@@ -32,11 +32,11 @@ export async function addMoment(page, text) {
 }
 
 // Writes entries straight to the app's database, then reloads.
-export async function seed(page, entries) {
-  await page.evaluate(async (list) => {
+export async function seed(page, entries, goals = []) {
+  await page.evaluate(async (data) => {
     const { openStore } = await import('./js/store.js');
-    await (await openStore()).importEntries(list);
-  }, entries);
+    await (await openStore()).importAll(data);
+  }, { entries, goals });
   await page.reload();
   await page.locator('body[data-ready]').waitFor();
 }

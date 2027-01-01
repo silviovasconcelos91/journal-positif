@@ -4,6 +4,7 @@ import {
   localDate, createEntry, updateEntry, mergeEntries,
   serializeBackup, parseBackup, backupFilename, exportDue,
 } from '../js/entries.js';
+import { createGoal } from '../js/goals.js';
 
 const DAY = 86_400_000;
 const now = new Date(2027, 0, 1, 0, 30);
@@ -60,7 +61,13 @@ test('mergeEntries keeps the current version on a tie', () => {
 });
 
 test('a backup can be read back unchanged', () => {
-  assert.deepEqual(parseBackup(serializeBackup([entry], now)), [entry]);
+  const data = { entries: [entry], goals: [createGoal({ title: 'Pas', target: 10000, daily: true }, now)] };
+  assert.deepEqual(parseBackup(serializeBackup(data, now)), data);
+});
+
+test('a backup made before goals existed can still be read', () => {
+  const old = JSON.stringify({ app: 'journal-positif', version: 1, entries: [entry] });
+  assert.deepEqual(parseBackup(old), { entries: [entry], goals: [] });
 });
 
 test('parseBackup rejects anything that is not a complete valid backup', () => {
@@ -69,6 +76,8 @@ test('parseBackup rejects anything that is not a complete valid backup', () => {
     '', '{}', '[]', 'null',
     JSON.stringify({ app: 'other', version: 1, entries: [entry] }),
     JSON.stringify({ app: 'journal-positif', version: 2, entries: [entry] }),
+    JSON.stringify({ app: 'journal-positif', version: 2, entries: [entry], goals: [{ id: 'g' }] }),
+    JSON.stringify({ app: 'journal-positif', version: 3, entries: [entry], goals: [] }),
     withEntries([entry, { id: 'b' }]),
     withEntries([entry, null]),
     withEntries([{ ...entry, text: 'a'.repeat(141) }]),

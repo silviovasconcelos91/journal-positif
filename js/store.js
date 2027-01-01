@@ -19,13 +19,22 @@ function committed(tx) {
 }
 
 export async function openStore(name = 'journal-positif') {
-  function connect() {
-    const request = indexedDB.open(name, 1);
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore('entries', { keyPath: 'id' });
-      request.result.createObjectStore('meta');
+  async function connect() {
+    const request = indexedDB.open(name, 2);
+    request.onupgradeneeded = ({ oldVersion }) => {
+      if (oldVersion < 1) {
+        request.result.createObjectStore('entries', { keyPath: 'id' });
+        request.result.createObjectStore('meta');
+      }
+      request.result.createObjectStore('goals', { keyPath: 'id' });
     };
-    return result(request);
+    const blocked = new Promise((_, reject) => {
+      request.onblocked = () => reject(new Error('Another window uses the old version'));
+    });
+    const connection = await Promise.race([result(request), blocked]);
+    // Lets a future version of the app upgrade the database.
+    connection.onversionchange = () => connection.close();
+    return connection;
   }
 
   let db = await connect();
@@ -56,18 +65,23 @@ export async function openStore(name = 'journal-positif') {
     put: (entry) => write('entries', (entries) => entries.put(entry)),
     remove: (id) => write('entries', (entries) => entries.delete(id)),
 
-    async importEntries(incoming) {
-      const tx = await transaction('entries', 'readwrite');
+    allGoals: () => read('goals', (goals) => goals.getAll()),
+    putGoal: (goal) => write('goals', (goals) => goals.put(goal)),
+    removeGoal: (id) => write('goals', (goals) => goals.delete(id)),
+
+    // All or nothing: one transaction covers moments and goals.
+    async importAll(incoming) {
+      const names = ['entries', 'goals'];
+      const tx = await transaction(names, 'readwrite');
       const done = committed(tx);
-      const entries = tx.objectStore('entries');
-      const existing = entries.getAll();
-      let merged;
-      existing.onsuccess = () => {
-        merged = mergeEntries(existing.result, incoming);
-        for (const entry of merged) entries.put(entry);
-      };
+      for (const storeName of names) {
+        const target = tx.objectStore(storeName);
+        const existing = target.getAll();
+        existing.onsuccess = () => {
+          for (const item of mergeEntries(existing.result, incoming[storeName])) target.put(item);
+        };
+      }
       await done;
-      return merged;
     },
 
     getLastExport: async () => (

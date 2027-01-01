@@ -39,7 +39,7 @@ export async function setupBackup({ store, onImported, showMessage }) {
     $('export').disabled = true;
     try {
       const now = new Date();
-      const json = serializeBackup(await store.all(), now);
+      const json = serializeBackup({ entries: await store.all(), goals: await store.allGoals() }, now);
       const file = new File([json], backupFilename(now), { type: 'application/json' });
       if (!await deliver(file)) return;
       await store.setLastExport(now.getTime());
@@ -64,7 +64,7 @@ export async function setupBackup({ store, onImported, showMessage }) {
         showMessage('Fichier invalide. Tes moments n\'ont pas changé.');
         return;
       }
-      await store.importEntries(incoming);
+      await store.importAll(incoming);
       await onImported();
       await updateReminder();
       showMessage('Import terminé.');

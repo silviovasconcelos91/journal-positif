@@ -2,6 +2,7 @@ import { createEntry, updateEntry, localDate } from './entries.js';
 import { pickRandom, layoutCloud } from './cloud.js';
 import { openStore } from './store.js';
 import { setupBackup } from './backup-ui.js';
+import { setupGoals } from './goals-ui.js';
 
 const MAX_SHOWN = 12;
 const MIN_SIZE = 16;
@@ -16,6 +17,7 @@ const dateFormat = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'sh
 const monthFormat = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' });
 
 let store;
+let goals;
 let entries = [];
 let shown = [];
 let editing = null;
@@ -55,7 +57,8 @@ function shrinkToFit(element, startSize, height) {
 
 function placeMoments() {
   const cloud = $('cloud');
-  cloudWidth = cloud.clientWidth;
+  cloudWidth = cloud.clientWidth; // 0 while the other tab is open: placed on return
+  if (!cloudWidth) return;
   const elements = shown.map(momentElement);
   cloud.replaceChildren(...elements);
   elements.forEach((el, id) => shrinkToFit(el, shown[id].size, cloud.clientHeight));
@@ -127,6 +130,27 @@ async function save(build, report) {
   }
 }
 
+// Places the moments again only if the width changed: the keyboard changes the height.
+function keepCloudPlaced() {
+  if ($('cloud').clientWidth !== cloudWidth) placeMoments();
+}
+
+async function openTab(name) {
+  for (const tab of ['moments', 'goals']) {
+    $(`${tab}-view`).hidden = tab !== name;
+    if (tab === name) $(`tab-${tab}`).setAttribute('aria-current', 'page');
+    else $(`tab-${tab}`).removeAttribute('aria-current');
+  }
+  showMessage('');
+  scrollTo(0, 0);
+  if (name === 'moments') return keepCloudPlaced();
+  try {
+    await goals.refresh();
+  } catch {
+    showMessage('Impossible de lire tes objectifs. Réessaie.');
+  }
+}
+
 function resetDate() {
   const today = localDate(new Date());
   $('entry-date').max = today;
@@ -139,12 +163,13 @@ async function comeBack() {
   // Keep a date the person chose, and the date of a draft started before midnight.
   if ($('entry-date').value === defaultDate && !$('entry-text').value) resetDate();
   else $('entry-date').max = localDate(new Date());
-  if (Date.now() - hiddenAt < LONG_ABSENCE || $('edit-dialog').open) return;
+  if (Date.now() - hiddenAt < LONG_ABSENCE || $('edit-dialog').open || !goals.isIdle()) return;
   showMessage('');
   $('month').value = '';
   try {
     await updateReminder();
     await refresh();
+    await goals.refresh();
   } catch {
     // The current cloud stays on screen.
   }
@@ -206,7 +231,15 @@ async function start() {
   resetDate();
   try {
     store = await openStore();
-    updateReminder = await setupBackup({ store, onImported: () => refresh(), showMessage });
+    goals = setupGoals({ store, showMessage });
+    updateReminder = await setupBackup({
+      store,
+      showMessage,
+      onImported: async () => {
+        await refresh();
+        await goals.refresh();
+      },
+    });
     await refresh();
   } catch {
     showMessage('Impossible de lire tes moments. Ferme puis rouvre l\'application.');
@@ -223,10 +256,9 @@ async function start() {
   });
   $('shuffle').addEventListener('click', () => draw());
   $('month').addEventListener('change', () => draw());
-  // The keyboard only changes the height: keep the cloud still in that case.
-  window.addEventListener('resize', () => {
-    if ($('cloud').clientWidth !== cloudWidth) placeMoments();
-  });
+  $('tab-moments').addEventListener('click', () => openTab('moments'));
+  $('tab-goals').addEventListener('click', () => openTab('goals'));
+  window.addEventListener('resize', keepCloudPlaced);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) hiddenAt = Date.now();
     else comeBack();

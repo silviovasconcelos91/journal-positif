@@ -1,5 +1,5 @@
 // Change VERSION with every release, otherwise phones keep the old files.
-const VERSION = '2';
+const VERSION = '3';
 const PREFIX = 'journal-positif-';
 const CACHE = PREFIX + VERSION;
 const FILES = [
@@ -10,7 +10,11 @@ const FILES = [
   'js/app.js',
   'js/backup-ui.js',
   'js/cloud.js',
+  'js/dates.js',
   'js/entries.js',
+  'js/goals-ui.js',
+  'js/goals.js',
+  'js/player.js',
   'js/store.js',
   'icons/icon-192.png',
   'icons/icon-512.png',

@@ -1,19 +1,12 @@
+import { isDate, localDate } from './dates.js';
+import { isGoal } from './goals.js';
+
+export { localDate };
 export const MAX_TEXT = 140;
 
 const APP = 'journal-positif';
-const VERSION = 1;
+const VERSION = 2; // version 1 had no goals
 const EXPORT_DELAY = 30 * 86_400_000;
-
-export function localDate(d) {
-  const pad = (n, size) => String(n).padStart(size, '0');
-  return `${pad(d.getFullYear(), 4)}-${pad(d.getMonth() + 1, 2)}-${pad(d.getDate(), 2)}`;
-}
-
-function isDate(value) {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [year, month, day] = value.split('-').map(Number);
-  return localDate(new Date(year, month - 1, day)) === value;
-}
 
 function checkInput(text, date, now) {
   const trimmed = text.trim();
@@ -43,9 +36,9 @@ export function mergeEntries(current, incoming) {
   return [...byId.values()];
 }
 
-export function serializeBackup(entries, now) {
+export function serializeBackup({ entries, goals }, now) {
   return JSON.stringify(
-    { app: APP, version: VERSION, exportedAt: now.toISOString(), entries },
+    { app: APP, version: VERSION, exportedAt: now.toISOString(), entries, goals },
     null,
     2,
   );
@@ -62,12 +55,21 @@ function isEntry(value) {
 
 export function parseBackup(json) {
   const data = JSON.parse(json);
-  const valid = data?.app === APP && data.version === VERSION
-    && Array.isArray(data.entries) && data.entries.every(isEntry);
+  const goals = data?.version === 1 ? [] : data?.goals;
+  const valid = data?.app === APP && [1, VERSION].includes(data.version)
+    && Array.isArray(data.entries) && data.entries.every(isEntry)
+    && Array.isArray(goals) && goals.every(isGoal);
   if (!valid) throw new Error('Invalid backup');
-  return data.entries.map(({ id, text, date, createdAt, updatedAt }) => (
-    { id, text, date, createdAt, updatedAt }
-  ));
+  return {
+    entries: data.entries.map(({ id, text, date, createdAt, updatedAt }) => (
+      { id, text, date, createdAt, updatedAt }
+    )),
+    goals: goals.map(({ id, title, target, daily, day, progress, createdAt, updatedAt }) => ({
+      id, title, target, daily, day,
+      progress: { day: progress.day, value: progress.value },
+      createdAt, updatedAt,
+    })),
+  };
 }
 
 export function backupFilename(now) {

@@ -1,7 +1,8 @@
 # Journal positif
 
 Note chaque soir un moment positif, puis revois tes moments dans un nuage aléatoire.
-Les moments restent sur le téléphone : aucun compte, aucun serveur.
+Un onglet Objectifs fait sauter un volleyeur selon l'avancement de la journée.
+Les données restent sur le téléphone : aucun compte, aucun serveur.
 
 ## Développement
 

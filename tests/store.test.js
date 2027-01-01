@@ -4,6 +4,10 @@ import assert from 'node:assert/strict';
 import { openStore } from '../js/store.js';
 
 const entry = { id: 'a', text: 'Café', date: '2026-12-31', createdAt: 1000, updatedAt: 1000 };
+const goal = {
+  id: 'g', title: 'Pas', target: 10000, daily: true, day: '2026-12-31',
+  progress: { day: '2026-12-31', value: 0 }, createdAt: 1000, updatedAt: 1000,
+};
 let count = 0;
 const freshName = () => `test-${count++}`;
 
@@ -20,13 +24,13 @@ test('remove deletes an entry', async () => {
   assert.deepEqual(await store.all(), []);
 });
 
-test('importEntries merges without deleting or duplicating', async () => {
+test('importAll merges without deleting or duplicating', async () => {
   const store = await openStore(freshName());
   const other = { ...entry, id: 'b' };
   await store.put(entry);
-  await store.importEntries([other]);
-  const result = await store.importEntries([other]);
-  assert.deepEqual(result, [entry, other]);
+  await store.importAll({ entries: [other], goals: [goal] });
+  await store.importAll({ entries: [other], goals: [goal] });
+  assert.deepEqual(await store.allGoals(), [goal]);
   assert.deepEqual(await store.all(), [entry, other]);
 });
 
@@ -52,8 +56,29 @@ test('the store reconnects after the browser drops the connection', async () => 
     connection.close();
     assert.deepEqual(await store.all(), [entry]);
     connection.close();
-    assert.equal((await store.importEntries([{ ...entry, id: 'b' }])).length, 2);
+    await store.importAll({ entries: [{ ...entry, id: 'b' }], goals: [] });
+    assert.equal((await store.all()).length, 2);
   } finally {
     indexedDB.open = realOpen;
   }
+});
+
+test('moments saved by the first version survive the update', async () => {
+  const name = freshName();
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.open(name, 1);
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore('entries', { keyPath: 'id' }).put(entry);
+      request.result.createObjectStore('meta').put(42, 'lastExportAt');
+    };
+    request.onsuccess = () => { request.result.close(); resolve(); };
+    request.onerror = reject;
+  });
+  const store = await openStore(name);
+  assert.deepEqual(await store.all(), [entry]);
+  assert.equal(await store.getLastExport(), 42);
+  await store.putGoal(goal);
+  assert.deepEqual(await store.allGoals(), [goal]);
+  await store.removeGoal('g');
+  assert.deepEqual(await store.allGoals(), []);
 });
