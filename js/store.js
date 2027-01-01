@@ -19,32 +19,51 @@ function committed(tx) {
 }
 
 export async function openStore(name = 'journal-positif') {
-  const request = indexedDB.open(name, 1);
-  request.onupgradeneeded = () => {
-    request.result.createObjectStore('entries', { keyPath: 'id' });
-    request.result.createObjectStore('meta');
-  };
-  const db = await result(request);
+  function connect() {
+    const request = indexedDB.open(name, 1);
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore('entries', { keyPath: 'id' });
+      request.result.createObjectStore('meta');
+    };
+    return result(request);
+  }
 
-  function write(storeName, action) {
-    const tx = db.transaction(storeName, 'readwrite');
+  let db = await connect();
+
+  // Phones can drop the connection while the app is in the background.
+  async function transaction(storeName, mode) {
+    try {
+      return db.transaction(storeName, mode);
+    } catch (error) {
+      if (error.name !== 'InvalidStateError') throw error;
+      db = await connect();
+      return db.transaction(storeName, mode);
+    }
+  }
+
+  async function read(storeName, action) {
+    return result(action((await transaction(storeName, 'readonly')).objectStore(storeName)));
+  }
+
+  async function write(storeName, action) {
+    const tx = await transaction(storeName, 'readwrite');
     action(tx.objectStore(storeName));
     return committed(tx);
   }
 
   return {
-    all: () => result(db.transaction('entries').objectStore('entries').getAll()),
+    all: () => read('entries', (entries) => entries.getAll()),
     put: (entry) => write('entries', (entries) => entries.put(entry)),
     remove: (id) => write('entries', (entries) => entries.delete(id)),
 
     async importEntries(incoming) {
-      const tx = db.transaction('entries', 'readwrite');
+      const tx = await transaction('entries', 'readwrite');
       const done = committed(tx);
       const entries = tx.objectStore('entries');
-      const read = entries.getAll();
+      const existing = entries.getAll();
       let merged;
-      read.onsuccess = () => {
-        merged = mergeEntries(read.result, incoming);
+      existing.onsuccess = () => {
+        merged = mergeEntries(existing.result, incoming);
         for (const entry of merged) entries.put(entry);
       };
       await done;
@@ -52,7 +71,7 @@ export async function openStore(name = 'journal-positif') {
     },
 
     getLastExport: async () => (
-      await result(db.transaction('meta').objectStore('meta').get(LAST_EXPORT)) ?? null
+      await read('meta', (meta) => meta.get(LAST_EXPORT)) ?? null
     ),
     setLastExport: (ms) => write('meta', (meta) => meta.put(ms, LAST_EXPORT)),
   };

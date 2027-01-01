@@ -26,20 +26,25 @@
       <div class="menu-items">
         <button id="export" type="button">Exporter</button>
         <button id="import" type="button">Importer</button>
-        <input id="import-file" type="file" accept=".json,application/json" hidden>
+        <input id="import-file" type="file" hidden>
       </div>
     </details>
   </header>
 
-  <p id="backup-reminder" hidden>Pense à exporter tes moments.</p>
-  <p id="message" role="status"></p>
+  <div id="status">
+    <p id="message" role="status"></p>
+    <p id="backup-reminder" hidden>Pense à exporter tes moments.</p>
+  </div>
 
   <main>
     <p id="empty" hidden>Note ton premier moment positif.</p>
     <div id="cloud"></div>
   </main>
 
-  <footer><button id="shuffle" type="button">Mélanger</button></footer>
+  <footer id="cloud-controls">
+    <select id="month" aria-label="Mois affiché"></select>
+    <button id="shuffle" type="button">Mélanger</button>
+  </footer>
 
   <dialog id="edit-dialog" aria-label="Modifier le moment">
     <form id="edit-form" novalidate>

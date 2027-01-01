@@ -36,3 +36,24 @@ test('last export time is remembered', async () => {
   await store.setLastExport(42);
   assert.equal(await store.getLastExport(), 42);
 });
+
+test('the store reconnects after the browser drops the connection', async () => {
+  const realOpen = indexedDB.open;
+  let connection;
+  indexedDB.open = function open(...args) {
+    const request = realOpen.apply(this, args);
+    request.addEventListener('success', () => { connection = request.result; });
+    return request;
+  };
+  try {
+    const store = await openStore(freshName());
+    connection.close();
+    await store.put(entry);
+    connection.close();
+    assert.deepEqual(await store.all(), [entry]);
+    connection.close();
+    assert.equal((await store.importEntries([{ ...entry, id: 'b' }])).length, 2);
+  } finally {
+    indexedDB.open = realOpen;
+  }
+});

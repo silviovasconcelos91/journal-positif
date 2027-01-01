@@ -30,7 +30,7 @@ form { display: flex; flex-direction: column; gap: 10px; }
 
 label { font-size: 20px; font-weight: 600; padding-right: 48px; }
 
-textarea, input, button {
+textarea, input, select, button {
   font: inherit;
   color: inherit;
   background: var(--surface);
@@ -66,9 +66,12 @@ button:disabled { opacity: .5; }
   background: var(--bg); border: 1px solid var(--line); border-radius: 16px;
 }
 
-#message { margin: 0; min-height: 1.4em; color: var(--accent); }
-
-#backup-reminder { margin: 0; color: var(--muted); font-size: 14px; }
+/* Fixed height: showing or hiding a line here must not resize the cloud. */
+#status { height: 40px; overflow: hidden; font-size: 14px; }
+#status p { margin: 0; }
+#message { color: var(--accent); }
+#message:not(:empty) + #backup-reminder { display: none; }
+#backup-reminder { color: var(--muted); }
 
 main { position: relative; flex: 1; min-height: 340px; display: flex; }
 
@@ -93,7 +96,7 @@ main { position: relative; flex: 1; min-height: 340px; display: flex; }
 @keyframes appear { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .moment { animation: none; } }
 
-footer { text-align: center; }
+footer { display: flex; justify-content: center; gap: 8px; min-height: 44px; }
 
 dialog {
   width: min(420px, calc(100vw - 32px));

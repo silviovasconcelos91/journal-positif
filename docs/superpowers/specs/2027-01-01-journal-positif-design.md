@@ -45,6 +45,8 @@ aléatoire, chacun avec sa date.
 - Jusqu'à 12 moments tirés au hasard, moins si l'écran est trop petit.
 - Taille, couleur et position aléatoires, sans chevauchement ni débordement.
 - Nouveau tirage à chaque ouverture. Un moment ajouté apparaît tout de suite.
+- Choix du mois (ajout demandé par l'utilisateur) : « Tous les mois » à chaque ouverture,
+  ou seulement les moments d'un mois donné.
 - Aucun moment : court message d'invitation.
 
 ### Export / import

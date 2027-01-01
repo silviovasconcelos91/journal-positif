@@ -27,6 +27,7 @@ async function deliver(file) {
   return true;
 }
 
+// Returns a function that checks again whether the reminder is due.
 export async function setupBackup({ store, onImported, showMessage }) {
   async function updateReminder() {
     const due = exportDue(await store.all(), await store.getLastExport(), new Date());
@@ -78,4 +79,5 @@ export async function setupBackup({ store, onImported, showMessage }) {
   $('import').addEventListener('click', () => $('import-file').click());
   $('import-file').addEventListener('change', importFile);
   await updateReminder();
+  return updateReminder;
 }

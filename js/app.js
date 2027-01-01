@@ -6,17 +6,23 @@ import { setupBackup } from './backup-ui.js';
 const MAX_SHOWN = 12;
 const MIN_SIZE = 16;
 const MAX_SIZE = 28;
+const SMALLEST_SIZE = 8;
+const LONG_ABSENCE = 60_000;
 const COLORS = ['#f4c177', '#f2a29b', '#a8d5b5', '#a9c7f2', '#d3b5ee', '#f1ecdf'];
 const SAVE_ERROR = 'Enregistrement impossible. Réessaie.';
 
 const $ = (id) => document.getElementById(id);
 const dateFormat = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+const monthFormat = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' });
 
 let store;
 let entries = [];
 let shown = [];
 let editing = null;
 let cloudWidth = 0;
+let defaultDate = '';
+let hiddenAt = Date.now();
+let updateReminder = async () => {};
 
 const showMessage = (text) => { $('message').textContent = text; };
 
@@ -39,11 +45,20 @@ function momentElement({ entry, size, color }) {
   return button;
 }
 
+// A moment too big for the cloud would be left out: make its text smaller.
+function shrinkToFit(element, startSize, height) {
+  for (let size = startSize; element.offsetHeight > height && size > SMALLEST_SIZE;) {
+    size -= 1;
+    element.style.fontSize = `${size}px`;
+  }
+}
+
 function placeMoments() {
   const cloud = $('cloud');
   cloudWidth = cloud.clientWidth;
   const elements = shown.map(momentElement);
   cloud.replaceChildren(...elements);
+  elements.forEach((el, id) => shrinkToFit(el, shown[id].size, cloud.clientHeight));
   const boxes = elements.map((el, id) => (
     { id, w: el.offsetWidth, h: el.offsetHeight, first: shown[id].first }
   ));
@@ -56,10 +71,24 @@ function placeMoments() {
   });
 }
 
-// Draws a new cloud. `firstId` is always part of it.
+const monthOf = (entry) => entry.date.slice(0, 7);
+
+// Lists the months that have moments. Falls back to all months if `selected` has none.
+function fillMonths(selected) {
+  const months = [...new Set(entries.map(monthOf))].sort().reverse();
+  const options = months.map((month) => {
+    const [year, number] = month.split('-').map(Number);
+    return new Option(monthFormat.format(new Date(year, number - 1, 1)), month);
+  });
+  $('month').replaceChildren(new Option('Tous les mois', ''), ...options);
+  $('month').value = months.includes(selected) ? selected : '';
+}
+
+// Draws a new cloud from the chosen month. `firstId` is always part of it.
 function draw(firstId) {
+  const month = $('month').value;
   const first = entries.find(({ id }) => id === firstId);
-  const others = entries.filter((entry) => entry !== first);
+  const others = entries.filter((entry) => entry !== first && (!month || monthOf(entry) === month));
   const picked = pickRandom(others, MAX_SHOWN - (first ? 1 : 0));
   shown = [...(first ? [first] : []), ...picked].map((entry) => ({
     entry,
@@ -68,12 +97,15 @@ function draw(firstId) {
     color: COLORS[Math.floor(Math.random() * COLORS.length)],
   }));
   $('empty').hidden = entries.length > 0;
-  $('shuffle').hidden = entries.length === 0;
+  $('cloud-controls').hidden = entries.length === 0;
   placeMoments();
 }
 
 async function refresh(firstId) {
   entries = await store.all();
+  const first = entries.find(({ id }) => id === firstId);
+  const month = $('month').value;
+  fillMonths(first && monthOf(first) !== month ? '' : month);
   draw(firstId);
 }
 
@@ -99,6 +131,23 @@ function resetDate() {
   const today = localDate(new Date());
   $('entry-date').max = today;
   $('entry-date').value = today;
+  defaultDate = today;
+}
+
+// An installed app can stay open for days: coming back counts as opening it again.
+async function comeBack() {
+  // Keep a date the person chose, and the date of a draft started before midnight.
+  if ($('entry-date').value === defaultDate && !$('entry-text').value) resetDate();
+  else $('entry-date').max = localDate(new Date());
+  if (Date.now() - hiddenAt < LONG_ABSENCE || $('edit-dialog').open) return;
+  showMessage('');
+  $('month').value = '';
+  try {
+    await updateReminder();
+    await refresh();
+  } catch {
+    // The current cloud stays on screen.
+  }
 }
 
 async function addMoment(event) {
@@ -157,8 +206,8 @@ async function start() {
   resetDate();
   try {
     store = await openStore();
+    updateReminder = await setupBackup({ store, onImported: () => refresh(), showMessage });
     await refresh();
-    await setupBackup({ store, onImported: () => refresh(), showMessage });
   } catch {
     showMessage('Impossible de lire tes moments. Ferme puis rouvre l\'application.');
     return;
@@ -167,14 +216,20 @@ async function start() {
   $('edit-form').addEventListener('submit', saveEdit);
   $('edit-delete').addEventListener('click', deleteMoment);
   $('edit-cancel').addEventListener('click', () => $('edit-dialog').close());
+  $('entry-text').addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault();
+    $('entry-form').requestSubmit();
+  });
   $('shuffle').addEventListener('click', () => draw());
+  $('month').addEventListener('change', () => draw());
   // The keyboard only changes the height: keep the cloud still in that case.
   window.addEventListener('resize', () => {
     if ($('cloud').clientWidth !== cloudWidth) placeMoments();
   });
-  // An installed app can stay open overnight: move an untouched form to the new day.
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && !$('entry-text').value) resetDate();
+    if (document.hidden) hiddenAt = Date.now();
+    else comeBack();
   });
   document.body.dataset.ready = '';
 }
