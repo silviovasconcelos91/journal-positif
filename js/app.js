@@ -179,4 +179,8 @@ async function start() {
   document.body.dataset.ready = '';
 }
 
+// Both are improvements only: the app works the same if the browser refuses.
+navigator.serviceWorker?.register('sw.js').catch(() => {});
+navigator.storage?.persist?.().catch(() => {});
+
 start();

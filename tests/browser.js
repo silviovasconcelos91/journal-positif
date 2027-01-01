@@ -7,6 +7,7 @@ export async function startApp() {
   const browser = await chromium.launch({ channel: 'msedge' });
   return {
     url: server.url,
+    stopServer: () => server.close(),
     async newPage(options = {}) {
       const context = await browser.newContext({
         viewport: { width: 360, height: 740 }, locale: 'fr-FR', ...options,
