@@ -2,8 +2,8 @@ import { chromium } from 'playwright-core';
 import { startServer } from '../scripts/serve.mjs';
 
 // Starts the real app in Edge; every newPage() is a phone with empty storage.
-export async function startApp() {
-  const server = await startServer();
+export async function startApp(root) {
+  const server = await startServer(0, root);
   const browser = await chromium.launch({ channel: 'msedge' });
   return {
     url: server.url,

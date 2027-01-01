@@ -1,5 +1,5 @@
 // Change VERSION with every release, otherwise phones keep the old files.
-const VERSION = '3';
+const VERSION = '4';
 const PREFIX = 'journal-positif-';
 const CACHE = PREFIX + VERSION;
 const FILES = [

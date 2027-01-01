@@ -18,7 +18,11 @@ function committed(tx) {
   });
 }
 
-export async function openStore(name = 'journal-positif') {
+const WAIT = 2000;
+
+// `onWaiting` is called when another window still uses an older database. Opening
+// then completes by itself once that window is closed.
+export async function openStore(name = 'journal-positif', onWaiting = () => {}) {
   async function connect() {
     const request = indexedDB.open(name, 2);
     request.onupgradeneeded = ({ oldVersion }) => {
@@ -28,10 +32,15 @@ export async function openStore(name = 'journal-positif') {
       }
       request.result.createObjectStore('goals', { keyPath: 'id' });
     };
-    const blocked = new Promise((_, reject) => {
-      request.onblocked = () => reject(new Error('Another window uses the old version'));
-    });
-    const connection = await Promise.race([result(request), blocked]);
+    // A request queued behind a blocked one gets no event, hence the timer.
+    request.onblocked = onWaiting;
+    const timer = setTimeout(onWaiting, WAIT);
+    let connection;
+    try {
+      connection = await result(request);
+    } finally {
+      clearTimeout(timer);
+    }
     // Lets a future version of the app upgrade the database.
     connection.onversionchange = () => connection.close();
     return connection;

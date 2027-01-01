@@ -160,6 +160,7 @@ function resetDate() {
 
 // An installed app can stay open for days: coming back counts as opening it again.
 async function comeBack() {
+  if (!goals) return;
   // Keep a date the person chose, and the date of a draft started before midnight.
   if ($('entry-date').value === defaultDate && !$('entry-text').value) resetDate();
   else $('entry-date').max = localDate(new Date());
@@ -227,10 +228,35 @@ async function deleteMoment() {
   await refresh();
 }
 
+function listen() {
+  $('entry-form').addEventListener('submit', addMoment);
+  $('entry-text').addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault();
+    $('entry-form').requestSubmit();
+  });
+  $('edit-form').addEventListener('submit', saveEdit);
+  $('edit-delete').addEventListener('click', deleteMoment);
+  $('edit-cancel').addEventListener('click', () => $('edit-dialog').close());
+  $('shuffle').addEventListener('click', () => draw());
+  $('month').addEventListener('change', () => draw());
+  $('tab-moments').addEventListener('click', () => openTab('moments'));
+  $('tab-goals').addEventListener('click', () => openTab('goals'));
+  window.addEventListener('resize', keepCloudPlaced);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) hiddenAt = Date.now();
+    else comeBack();
+  });
+}
+
 async function start() {
   resetDate();
+  listen(); // before reading anything, so that typed text is never lost
   try {
-    store = await openStore();
+    store = await openStore(undefined, () => {
+      showMessage('Ferme les autres fenêtres du journal pour continuer. Tes moments sont toujours là.');
+    });
+    showMessage('');
     goals = setupGoals({ store, showMessage });
     updateReminder = await setupBackup({
       store,
@@ -245,29 +271,22 @@ async function start() {
     showMessage('Impossible de lire tes moments. Ferme puis rouvre l\'application.');
     return;
   }
-  $('entry-form').addEventListener('submit', addMoment);
-  $('edit-form').addEventListener('submit', saveEdit);
-  $('edit-delete').addEventListener('click', deleteMoment);
-  $('edit-cancel').addEventListener('click', () => $('edit-dialog').close());
-  $('entry-text').addEventListener('keydown', (event) => {
-    if (event.key !== 'Enter' || event.isComposing) return;
-    event.preventDefault();
-    $('entry-form').requestSubmit();
-  });
-  $('shuffle').addEventListener('click', () => draw());
-  $('month').addEventListener('change', () => draw());
-  $('tab-moments').addEventListener('click', () => openTab('moments'));
-  $('tab-goals').addEventListener('click', () => openTab('goals'));
-  window.addEventListener('resize', keepCloudPlaced);
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) hiddenAt = Date.now();
-    else comeBack();
-  });
   document.body.dataset.ready = '';
 }
 
-// Both are improvements only: the app works the same if the browser refuses.
-navigator.serviceWorker?.register('sw.js').catch(() => {});
-navigator.storage?.persist?.().catch(() => {});
+// Offline use and updates. The app works the same if the browser refuses.
+async function setupUpdates() {
+  const workers = navigator.serviceWorker;
+  if (!workers) return;
+  // Only fires when a new version replaces the one this page was opened with.
+  workers.addEventListener('controllerchange', () => { $('update').hidden = false; });
+  $('update-apply').addEventListener('click', () => location.reload());
+  const registration = await workers.register('sw.js');
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) registration.update().catch(() => {});
+  });
+}
 
 start();
+setupUpdates().catch(() => {});
+navigator.storage?.persist?.().catch(() => {});

@@ -18,7 +18,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  padding: max(16px, env(safe-area-inset-top)) 16px 0;
   background: var(--bg);
   color: var(--text);
   font: 16px/1.4 system-ui, sans-serif;
@@ -118,7 +118,7 @@ input[type="checkbox"] { width: 28px; height: 28px; min-height: 0; margin: 0; fl
 nav {
   position: sticky; bottom: 0; z-index: 1;
   display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
-  padding-top: 8px; background: var(--bg);
+  padding: 8px 0 max(16px, env(safe-area-inset-bottom)); background: var(--bg);
 }
 nav button { background: none; color: var(--muted); }
 nav [aria-current] { background: var(--surface); color: var(--text); font-weight: 600; }
@@ -141,11 +141,18 @@ nav [aria-current] { background: var(--surface); color: var(--text); font-weight
 #player-arm-left { transform-origin: 153px 153px; }
 #player-arm-right { transform-origin: 167px 153px; }
 
+#update {
+  position: fixed; z-index: 3; left: 16px; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom));
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 16px;
+  background: var(--surface); border: 1px solid var(--accent); border-radius: 16px;
+}
+
 #goals-empty { margin: 0; text-align: center; color: var(--muted); }
 #goal-list { list-style: none; margin: 0; padding: 0; }
 .goal { display: flex; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .goal-title { flex: 1; padding: 8px 0; border: 0; background: none; text-align: left; overflow-wrap: anywhere; }
 .goal-title small { display: block; color: var(--muted); }
+.goal-check { display: grid; place-items: center; width: 48px; height: 48px; margin-right: -10px; padding: 0; cursor: pointer; }
 .goal-number { display: flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; }
 .goal-value { width: 84px; text-align: right; color: var(--text); }
 @media (prefers-reduced-motion: reduce) { #player-mark { transition: none; } }

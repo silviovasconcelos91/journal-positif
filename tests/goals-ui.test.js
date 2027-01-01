@@ -27,7 +27,7 @@ async function addGoal(page, title, { target = '', daily = true } = {}) {
 }
 
 const percent = (page) => page.locator('#player-percent').textContent();
-const waitPercent = (page, text) => page.locator('#player-percent', { hasText: text }).waitFor();
+const waitPercent = (page, text) => page.locator('#player-percent', { hasText: new RegExp(`^${text}$`) }).waitFor();
 const reopen = async (page) => {
   await page.reload();
   await page.locator('body[data-ready]').waitFor();
@@ -197,4 +197,47 @@ test('long titles and big numbers fit on a 320 px screen', async () => {
   ]);
   await openGoals(page);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+});
+
+test('a number typed just before editing the goal is kept', async () => {
+  const page = await goalsPage();
+  await addGoal(page, 'Pas', { target: '10000' });
+  await page.fill('.goal-value', '5000');
+  await page.click('.goal-title');
+  await page.click('#goal-save');
+  await page.locator('#goal-dialog').waitFor({ state: 'hidden' });
+  await reopen(page);
+  await waitPercent(page, '50 %');
+});
+
+test('yesterday\'s progress leaves the screen even if a field kept the focus', async () => {
+  const page = await app.newPage();
+  await page.clock.install({ time: new Date(2027, 0, 10, 22, 0) });
+  await reopen(page);
+  await addGoal(page, 'Pas', { target: '100' });
+  await page.fill('.goal-value', '100');
+  await page.press('.goal-value', 'Enter');
+  await waitPercent(page, '100 %');
+  await page.focus('.goal-value');
+  await page.clock.fastForward(10 * 3_600_000);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await waitPercent(page, '0 %');
+});
+
+test('a failed progress save puts the tick back and says so', async () => {
+  const page = await goalsPage();
+  await addGoal(page, 'Lire');
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.put = () => { throw new DOMException('full', 'QuotaExceededError'); };
+  });
+  await page.locator('.goal-done').click();
+  await page.getByText('Enregistrement impossible. Réessaie.').waitFor();
+  assert.equal(await page.isChecked('.goal-done'), false);
+});
+
+test('tick boxes have a finger-sized touch area', async () => {
+  const page = await goalsPage();
+  await addGoal(page, 'Lire');
+  const area = await page.locator('.goal-check').boundingBox();
+  assert.ok(area.width >= 44 && area.height >= 44);
 });

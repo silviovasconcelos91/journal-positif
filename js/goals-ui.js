@@ -1,5 +1,5 @@
 import {
-  createGoal, goalRatio, goalsOfDay, overallRatio, parseNumber, progressValue, setProgress, updateGoal,
+  createGoal, goalDay, goalRatio, goalsOfDay, overallRatio, parseNumber, progressValue, setProgress, updateGoal,
 } from './goals.js';
 import { setupPlayer } from './player.js';
 
@@ -20,17 +20,23 @@ export function setupGoals({ store, showMessage }) {
   let goals = [];
   let editing = null;
   let saving = false;
+  let shownDay = '';
+  let pending = Promise.resolve(); // progress being saved
 
   const current = (id) => goals.find((goal) => goal.id === id);
   const showPlayer = () => player.show(overallRatio(goals, new Date()));
 
   // Only the changed goal is updated on screen: rebuilding the list would take
   // the focus away from the field the person has just moved to.
-  async function saveProgress(id, value) {
-    const goal = setProgress(current(id), value, new Date());
-    await store.putGoal(goal);
-    goals = goals.map((other) => (other.id === id ? goal : other));
-    showPlayer();
+  function saveProgress(id, value) {
+    const save = pending.then(async () => {
+      const goal = setProgress(current(id), value, new Date());
+      await store.putGoal(goal);
+      goals = goals.map((other) => (other.id === id ? goal : other));
+      showPlayer();
+    });
+    pending = save.catch(() => {});
+    return save;
   }
 
   function tickBox(goal) {
@@ -47,7 +53,9 @@ export function setupGoals({ store, showMessage }) {
         showMessage(SAVE_ERROR);
       }
     });
-    return box;
+    const area = make('label', 'goal-check');
+    area.append(box);
+    return area;
   }
 
   function numberField(goal) {
@@ -95,6 +103,7 @@ export function setupGoals({ store, showMessage }) {
   async function refresh() {
     goals = await store.allGoals();
     const today = goalsOfDay(goals, new Date());
+    shownDay = goalDay(new Date());
     $('goal-list').replaceChildren(...today.map(goalRow));
     $('goals-empty').hidden = today.length > 0;
     showPlayer();
@@ -113,6 +122,8 @@ export function setupGoals({ store, showMessage }) {
   async function saveGoal(event) {
     event.preventDefault();
     if (saving) return;
+    saving = true;
+    await pending; // otherwise a number typed just before would be overwritten
     let goal;
     try {
       const fields = {
@@ -120,12 +131,12 @@ export function setupGoals({ store, showMessage }) {
         target: parseNumber($('goal-target').value),
         daily: $('goal-daily').checked,
       };
-      goal = editing ? updateGoal(editing, fields, new Date()) : createGoal(fields, new Date());
+      goal = editing ? updateGoal(current(editing.id), fields, new Date()) : createGoal(fields, new Date());
     } catch (error) {
       $('goal-message').textContent = error.message;
+      saving = false;
       return;
     }
-    saving = true;
     try {
       await store.putGoal(goal);
       $('goal-dialog').close();
@@ -156,6 +167,8 @@ export function setupGoals({ store, showMessage }) {
   return {
     refresh,
     // False while the person is typing: refreshing would lose what they wrote.
-    isIdle: () => !$('goal-dialog').open && !document.activeElement?.matches('.goal-value'),
+    // On a new day, yesterday's numbers have to go anyway.
+    isIdle: () => !$('goal-dialog').open
+      && (shownDay !== goalDay(new Date()) || !document.activeElement?.matches('.goal-value')),
   };
 }

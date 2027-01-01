@@ -12,12 +12,12 @@ const TYPES = {
   '.webmanifest': 'application/manifest+json',
 };
 
-export async function startServer(port = 0) {
+export async function startServer(port = 0, root = ROOT) {
   const server = createServer(async (req, res) => {
     try {
       const { pathname } = new URL(req.url, 'http://localhost');
-      const file = normalize(join(ROOT, pathname === '/' ? 'index.html' : decodeURIComponent(pathname)));
-      if (!file.startsWith(ROOT.endsWith(sep) ? ROOT : ROOT + sep)) throw new Error('Outside root');
+      const file = normalize(join(root, pathname === '/' ? 'index.html' : decodeURIComponent(pathname)));
+      if (!file.startsWith(root.endsWith(sep) ? root : root + sep)) throw new Error('Outside root');
       const body = await readFile(file);
       res.writeHead(200, {
         'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
