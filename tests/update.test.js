@@ -45,7 +45,7 @@ test('an old window delays the update with an explanation, and nothing is lost',
 
 test('a new version is announced and applied with one tap', async () => {
   const site = await mkdtemp(join(tmpdir(), 'journal-'));
-  for (const name of ['index.html', 'style.css', 'sw.js', 'manifest.webmanifest', 'js', 'icons']) {
+  for (const name of ['index.html', 'style.css', 'sw.js', 'manifest.webmanifest', 'js', 'icons', 'img']) {
     await cp(join(ROOT, name), join(site, name), { recursive: true });
   }
   const app = await startApp(site);

@@ -2,6 +2,7 @@
 
 Note chaque soir un moment positif, puis revois tes moments dans un nuage aléatoire.
 Un onglet Objectifs fait sauter un volleyeur selon l'avancement de la journée.
+Trois thèmes au choix dans le menu ⋮ : Carnet, Ciel étoilé, Plage.
 Les données restent sur le téléphone : aucun compte, aucun serveur.
 
 ## Développement

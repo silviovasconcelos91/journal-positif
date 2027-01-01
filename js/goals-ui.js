@@ -58,7 +58,14 @@ export function setupGoals({ store, showMessage }) {
     return area;
   }
 
-  function numberField(goal) {
+  function progressBar(goal) {
+    const bar = make('span', 'goal-bar');
+    bar.append(make('span', ''));
+    bar.style.setProperty('--ratio', goalRatio(goal, new Date()));
+    return bar;
+  }
+
+  function numberField(goal, bar) {
     const wrapper = make('span', 'goal-number');
     const field = make('input', 'goal-value');
     const shown = () => numberFormat.format(progressValue(current(goal.id), new Date()));
@@ -81,6 +88,7 @@ export function setupGoals({ store, showMessage }) {
       }
       try {
         await saveProgress(goal.id, value);
+        bar.style.setProperty('--ratio', goalRatio(current(goal.id), new Date()));
       } catch {
         showMessage(SAVE_ERROR);
       }
@@ -96,7 +104,13 @@ export function setupGoals({ store, showMessage }) {
     title.type = 'button';
     if (!goal.daily) title.append(make('small', '', 'Ponctuel'));
     title.addEventListener('click', () => openDialog(current(goal.id)));
-    row.append(title, goal.target === null ? tickBox(goal) : numberField(goal));
+    if (goal.target === null) {
+      row.append(title, tickBox(goal));
+    } else {
+      const bar = progressBar(goal);
+      title.append(bar);
+      row.append(title, numberField(goal, bar));
+    }
     return row;
   }
 

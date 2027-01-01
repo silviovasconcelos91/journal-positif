@@ -3,13 +3,14 @@ import { pickRandom, layoutCloud } from './cloud.js';
 import { openStore } from './store.js';
 import { setupBackup } from './backup-ui.js';
 import { setupGoals } from './goals-ui.js';
+import { setupThemeMenu } from './theme.js';
 
 const MAX_SHOWN = 12;
-const MIN_SIZE = 16;
-const MAX_SIZE = 28;
+const MIN_SIZE = 14;
+const MAX_SIZE = 19;
 const SMALLEST_SIZE = 8;
 const LONG_ABSENCE = 60_000;
-const COLORS = ['#f4c177', '#f2a29b', '#a8d5b5', '#a9c7f2', '#d3b5ee', '#f1ecdf'];
+const TONES = 4; // card styles of each theme, see style.css
 const SAVE_ERROR = 'Enregistrement impossible. Réessaie.';
 
 const $ = (id) => document.getElementById(id);
@@ -33,16 +34,19 @@ function formatDate(date) {
   return dateFormat.format(new Date(year, month - 1, day));
 }
 
-function momentElement({ entry, size, color }) {
+function momentElement({ entry, size, tone }) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'moment';
   button.style.fontSize = `${size}px`;
-  button.style.color = color;
+  button.dataset.tone = tone;
+  const card = document.createElement('span');
+  card.className = 'card';
   const time = document.createElement('time');
   time.dateTime = entry.date;
   time.textContent = formatDate(entry.date);
-  button.append(entry.text, time);
+  card.append(entry.text, time);
+  button.append(card);
   button.addEventListener('click', () => openEditor(entry));
   return button;
 }
@@ -62,10 +66,13 @@ function placeMoments() {
   const elements = shown.map(momentElement);
   cloud.replaceChildren(...elements);
   elements.forEach((el, id) => shrinkToFit(el, shown[id].size, cloud.clientHeight));
-  const boxes = elements.map((el, id) => (
-    { id, w: el.offsetWidth, h: el.offsetHeight, first: shown[id].first }
-  ));
-  const spots = new Map(layoutCloud(boxes, cloud.clientWidth, cloud.clientHeight).map((s) => [s.id, s]));
+  // Rounded in the safe direction: sizes are rarely whole pixels.
+  const area = cloud.getBoundingClientRect();
+  const boxes = elements.map((el, id) => {
+    const { width, height } = el.getBoundingClientRect();
+    return { id, w: Math.ceil(width), h: Math.ceil(height), first: shown[id].first };
+  });
+  const spots = new Map(layoutCloud(boxes, Math.floor(area.width), Math.floor(area.height), Math.random, 0).map((s) => [s.id, s]));
   elements.forEach((el, id) => {
     const spot = spots.get(id);
     if (!spot) return el.remove();
@@ -97,7 +104,7 @@ function draw(firstId) {
     entry,
     first: entry === first,
     size: MIN_SIZE + Math.floor(Math.random() * (MAX_SIZE - MIN_SIZE + 1)),
-    color: COLORS[Math.floor(Math.random() * COLORS.length)],
+    tone: 1 + Math.floor(Math.random() * TONES),
   }));
   $('empty').hidden = entries.length > 0;
   $('cloud-controls').hidden = entries.length === 0;
@@ -251,6 +258,7 @@ function listen() {
 
 async function start() {
   resetDate();
+  setupThemeMenu();
   listen(); // before reading anything, so that typed text is never lost
   try {
     store = await openStore(undefined, () => {

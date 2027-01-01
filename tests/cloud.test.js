@@ -64,3 +64,10 @@ test('a box marked first is placed even when bigger boxes compete for the space'
   const boxes = [{ id: 'big', w: 340, h: 560 }, { id: 'new', w: 50, h: 50, first: true }];
   assert.deepEqual(layoutCloud(boxes, 340, 560, seeded(1)).map(({ id }) => id), ['new']);
 });
+
+test('a few cards that fit together are all placed', () => {
+  const cards = Array.from({ length: 4 }, (_, id) => ({ id, w: 150, h: 85 }));
+  for (let seed = 1; seed <= 200; seed++) {
+    assert.equal(layoutCloud(cards, 328, 330, seeded(seed), 0).length, 4, `seed ${seed}`);
+  }
+});

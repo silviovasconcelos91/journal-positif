@@ -19,7 +19,8 @@ test('the manifest makes the app installable', async () => {
 test('the service worker caches every file the app needs', async () => {
   const sw = await readFile(new URL('sw.js', root), 'utf8');
   const scripts = (await readdir(new URL('js/', root))).map((name) => `js/${name}`);
-  for (const file of ['./', 'index.html', 'style.css', 'manifest.webmanifest', ...scripts]) {
+  const images = (await readdir(new URL('img/', root))).map((name) => `img/${name}`);
+  for (const file of ['./', 'index.html', 'style.css', 'manifest.webmanifest', ...scripts, ...images]) {
     assert.ok(sw.includes(`'${file}'`), `${file} is not cached`);
   }
 });

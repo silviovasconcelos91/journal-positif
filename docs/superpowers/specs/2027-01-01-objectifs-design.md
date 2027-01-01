@@ -68,3 +68,12 @@ statistiques, séries de jours.
 
 - Perdre des moments pendant la mise à jour.
 - Reprocher un objectif manqué.
+
+## Thèmes (ajout validé par l'utilisateur)
+
+- Menu ⋮, puis Thème : Carnet (par défaut), Ciel étoilé, Plage, Automatique.
+- Automatique : Ciel étoilé de 21 h à 7 h, Carnet le reste du temps.
+- Changement immédiat, choix gardé sur le téléphone, hors export.
+- Moments présentés en petites cartes, barre de progression pour les objectifs
+  avec un nombre, volleyeur redessiné.
+- Le volleyeur reste visible : seule la liste des objectifs défile.

@@ -1,6 +1,11 @@
 const MIN_JUMP = 8;
 const MAX_JUMP = 100;
-const HAND_Y = 126; // raised hand at rest, in drawing units
+const HAND_Y = 128; // raised hand at rest, in drawing units
+
+// Rotation of each limb in the air.
+const LIMBS = [
+  ['player-arm-left', 158], ['player-arm-right', -165], ['player-leg-left', 24], ['player-leg-right', -8],
+];
 
 const $ = (id) => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -29,7 +34,7 @@ export function setupPlayer() {
       { transform: `translateY(${-height}px)`, offset: 0.5, ...fall },
       { transform: 'translateY(0)' },
     ], { duration }));
-    for (const [id, angle] of [['player-arm-left', 150], ['player-arm-right', -150]]) {
+    for (const [id, angle] of LIMBS) {
       running.push($(id).animate([
         { transform: 'rotate(0)' },
         { transform: `rotate(${angle}deg)`, offset: 0.35 },
@@ -51,8 +56,7 @@ export function setupPlayer() {
   function pose() {
     const still = calm.matches && ratio !== null;
     $('player-body').style.transform = still ? `translateY(${-jumpFor(ratio)}px)` : '';
-    $('player-arm-left').style.transform = still ? 'rotate(150deg)' : '';
-    $('player-arm-right').style.transform = still ? 'rotate(-150deg)' : '';
+    for (const [id, angle] of LIMBS) $(id).style.transform = still ? `rotate(${angle}deg)` : '';
   }
 
   $('player').addEventListener('click', jump);

@@ -1,5 +1,6 @@
 const RANDOM_TRIES = 200;
 const SCAN_STEP = 8;
+const LAYOUTS = 60;
 
 export function pickRandom(items, max, rng = Math.random) {
   const pool = [...items];
@@ -33,14 +34,19 @@ function findSpot({ w, h }, placed, width, height, rng, gap) {
 }
 
 // Boxes marked `first` get their place before the others, then big ones before small ones.
+// Several layouts are tried, because random places can waste room. The fullest one wins.
 export function layoutCloud(boxes, width, height, rng = Math.random, gap = 8) {
   const order = [...boxes].sort((a, b) => (
     Number(Boolean(b.first)) - Number(Boolean(a.first)) || b.w * b.h - a.w * a.h
   ));
-  const placed = [];
-  for (const box of order) {
-    const spot = findSpot(box, placed, width, height, rng, gap);
-    if (spot) placed.push({ ...box, ...spot });
+  let best = [];
+  for (let i = 0; i < LAYOUTS && best.length < boxes.length; i++) {
+    const placed = [];
+    for (const box of order) {
+      const spot = findSpot(box, placed, width, height, rng, gap);
+      if (spot) placed.push({ ...box, ...spot });
+    }
+    if (placed.length > best.length) best = placed;
   }
-  return placed.map(({ id, x, y }) => ({ id, x, y }));
+  return best.map(({ id, x, y }) => ({ id, x, y }));
 }
