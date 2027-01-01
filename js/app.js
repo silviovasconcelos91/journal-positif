@@ -1,6 +1,7 @@
 import { createEntry, updateEntry, localDate } from './entries.js';
 import { pickRandom, layoutCloud } from './cloud.js';
 import { openStore } from './store.js';
+import { setupBackup } from './backup-ui.js';
 
 const MAX_SHOWN = 12;
 const MIN_SIZE = 16;
@@ -157,6 +158,7 @@ async function start() {
   try {
     store = await openStore();
     await refresh();
+    await setupBackup({ store, onImported: () => refresh(), showMessage });
   } catch {
     showMessage('Impossible de lire tes moments. Ferme puis rouvre l\'application.');
     return;

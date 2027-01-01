@@ -68,6 +68,8 @@ button:disabled { opacity: .5; }
 
 #message { margin: 0; min-height: 1.4em; color: var(--accent); }
 
+#backup-reminder { margin: 0; color: var(--muted); font-size: 14px; }
+
 main { position: relative; flex: 1; min-height: 340px; display: flex; }
 
 #cloud { position: relative; flex: 1; min-width: 0; overflow: hidden; }

@@ -21,10 +21,15 @@
     </form>
     <details id="menu">
       <summary aria-label="Menu">⋮</summary>
-      <div class="menu-items"></div>
+      <div class="menu-items">
+        <button id="export" type="button">Exporter</button>
+        <button id="import" type="button">Importer</button>
+        <input id="import-file" type="file" accept=".json,application/json" hidden>
+      </div>
     </details>
   </header>
 
+  <p id="backup-reminder" hidden>Pense à exporter tes moments.</p>
   <p id="message" role="status"></p>
 
   <main>

@@ -11,6 +11,7 @@ export async function startApp() {
       const context = await browser.newContext({
         viewport: { width: 360, height: 740 }, locale: 'fr-FR', ...options,
       });
+      context.setDefaultTimeout(5000);
       const page = await context.newPage();
       await page.goto(server.url);
       await page.locator('body[data-ready]').waitFor();
